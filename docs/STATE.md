@@ -27,7 +27,14 @@ membership enforcement, research permissions, holds, reliable backup and restore
 
 ## Production now
 
-- `main` is the source of truth; check it with `git ls-remote origin main`. Last release: Books BK1c, a credit can replace one Hardcover credit
+- `main` is the source of truth; check it with `git ls-remote origin main`. Last release: films of one TMDB collection share one tag after TMDB
+  renames it (owner's report; PR #115, `885f5d9`), 2026-12-26 UTC, page only. Cause: each film keeps the collection name from
+  when it was added, and tags were grouped by that text. Films with the same TMDB collection id now show, list and filter under
+  the most recently added film's name; saved tags unchanged. Cache token `20261226-filmtags`. Verified: 63 offline suites (1515;
+  the new case fails without the fix); local Chrome with synthetic data; Pages built, changed files byte-identical to `main`;
+  live, read-only with writes blocked: the owner's two films under one tag and one filter option, no write attempted. Not
+  verified: real phones.
+- Previous release: Books BK1c, a credit can replace one Hardcover credit
   (owner's request; PR #113, `4a0a032`), 2026-11-27 UTC, ordinary function tier. Cause: Review's credit saved only an added
   author (an association), so a known-wrong credit stayed beside the corrected one. Review now offers "Credit X instead of
   <credit>" per Hardcover credit and "Credit X as well"; a replacement is a `replace_credit` decision (key
@@ -44,7 +51,7 @@ membership enforcement, research permissions, holds, reliable backup and restore
   post-release backup identical to the pre-release one in all 33 tables. Open: the owner's one confirmation in that menu
   (the stored correction recorded no replacement). Not verified: real phones; a live replacement (it would change the
   owner's decisions).
-- Previous release: Books' accepted author credits in the Library
+- Earlier: Books' accepted author credits in the Library
   (owner's report; PR #111, `cff40ad`), 2026-11-27 UTC, page only. Cause: Review's Credit saved its `book_associations` row
   correctly, but the Library took a book's authors only from its saved entry (Hardcover's credit), so it stayed under that
   credit. Now the member's credited authors come first, then the book's own credits (co-authors kept, none twice); the book
