@@ -110,6 +110,34 @@ test('the card: date, then Genres, then Groups, each its own line with every pil
   assert.ok(!/meta-more/.test(card), 'cards have no +N');
 });
 
+test('films of one TMDB collection share one tag after TMDB renames it: the most recently added film\'s name; nothing written', async () => {
+  const OLD = 'Once Upon a Time... in Hollywood Collection', NEW = 'Once Upon a Time in... Hollywood Collection';
+  const tarantino = { id: 'f-old', title: 'First', tmdb_collection_id: 77, tmdb_collection_name: OLD, collections: [OLD, 'Quentin Tarantino'], created_at: '2026-09-13T15:16:28+00:00' };
+  const cliff = { id: 'f-new', title: 'Second', tmdb_collection_id: 77, tmdb_collection_name: NEW, collections: [NEW], created_at: '2026-12-25T01:36:19+00:00' };
+  // Another collection, and a hand-kept tag spelled like the old name on a film outside the collection: both as saved.
+  const other = { id: 'f-other', title: 'Third', tmdb_collection_id: 78, tmdb_collection_name: 'Heat Collection', collections: ['Heat Collection'], created_at: '2026-12-26T00:00:00+00:00' };
+  const loose = { id: 'f-loose', title: 'Fourth', tmdb_collection_id: null, tmdb_collection_name: null, collections: [OLD], created_at: '2026-12-26T00:00:00+00:00' };
+  const shown = 'Once Upon a Time in... Hollywood';
+  for (const list of [[tarantino, cliff, other, loose], [cliff, loose, other, tarantino]]) { // whatever order they're read in
+    const app = await boot(list.map(film));
+    await openMovies(app);
+    assert.deepStrictEqual(pills(cells(rowOf(app, 'f-old'))[2]), [shown, 'Quentin Tarantino']);
+    assert.deepStrictEqual(pills(cells(rowOf(app, 'f-new'))[2]), [shown]);
+    assert.deepStrictEqual(pills(cells(rowOf(app, 'f-other'))[2]), ['Heat']);
+    assert.deepStrictEqual(pills(cells(rowOf(app, 'f-loose'))[2]), ['Once Upon a Time... in Hollywood']);
+    assert.ok(pills(cardOf(app, 'f-old')).includes(shown), 'the card too');
+    app.el('fCollection').value = shown; app.ctx.renderTable(); await settle();
+    assert.ok(rowOf(app, 'f-old') && rowOf(app, 'f-new'), 'one filter finds both');
+    assert.ok(!rowOf(app, 'f-other') && !rowOf(app, 'f-loose'));
+    assert.deepStrictEqual(app.writes(), []);
+  }
+  // A collection's film rows use the same names.
+  const one = await boot([tarantino, cliff].map(film));
+  await openMovies(one);
+  one.ctx.__r = film(tarantino);
+  assert.ok(pills(one.run('JSON.stringify(browseFilmHtml(__r, "2026-12-26"))').replace(/\\"/g, '"')).includes(shown));
+});
+
 test('the empty note spans all seven columns; collections keep their six-column film rows', async () => {
   const app = await boot([film({ id: 'f-z', title: 'Zeta', collection: 'disney', media_type: null, tmdb_id: null, theme: 'Star Wars',
     collections: ['Star Wars Collection'], genres: ['Action'], metadata_owner_set: true })]);

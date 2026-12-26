@@ -37,7 +37,7 @@ const COLLECTION_PRESENT_TEXT = 'All collection films are already in your librar
 // The film's ⋯ menu: its Collection section (in place of an unconditional Pull rest).
 function filmCollectionSectionHtml(r) {
   const idArg = esc(r.id).replace(/'/g, "\\'");
-  const franchise = cleanCollectionName(r.tmdb_collection_name || '') || 'the collection';
+  const franchise = cleanCollectionName(tmdbCollectionNameOf(r) || '') || 'the collection';
   const offer = collectionOffer(r.tmdb_collection_id, r.tmdb_id, browseData && browseData.rows);
   const label = '<div class="popover-section-label" style="margin-top:8px">Collection</div>';
   const check = text => `<button class="popover-action" onclick="checkFilmCollection('${idArg}')" aria-label="${esc(`${text}: ${franchise}`)}">${esc(text)}</button>`;
@@ -45,7 +45,7 @@ function filmCollectionSectionHtml(r) {
   if (offer.kind === 'loading') return `${label}<div class="popover-note" role="status" tabindex="-1">Checking ${esc(franchise)}…</div>`;
   if (offer.kind === 'failed') return `${label}<div class="popover-note" role="status" tabindex="-1">Couldn’t check ${esc(franchise)} (${esc(offer.error)}).</div>${check('Retry')}`;
   if (offer.kind === 'present') return `${label}<div class="popover-note" role="status" tabindex="-1">${COLLECTION_PRESENT_TEXT}</div>`;
-  if (offer.kind === 'addable') return `${label}<button class="popover-action" onclick="libraryPullRest('${idArg}', ${r.tmdb_collection_id}, '${esc(cleanCollectionName(r.tmdb_collection_name || '')).replace(/'/g, "\\'")}')">🔗 Pull rest of ${esc(franchise)}</button>`;
+  if (offer.kind === 'addable') return `${label}<button class="popover-action" onclick="libraryPullRest('${idArg}', ${r.tmdb_collection_id}, '${esc(cleanCollectionName(tmdbCollectionNameOf(r) || '')).replace(/'/g, "\\'")}')">🔗 Pull rest of ${esc(franchise)}</button>`;
   return ''; // sole: nothing to offer
 }
 // The sections on the page for this collection are redrawn in place (the menu stays open); focus

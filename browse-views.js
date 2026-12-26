@@ -223,12 +223,36 @@ function browseFilmStatusMatches(r, fStatus) {
 function browseStateMatches(rec, f) {
   return priorityMatches(rec.priority, f.fPriority) && categoryMatches(metadataOf(rec), f.cats);
 }
+// The name shown for a film's TMDB collection. TMDB can rename a collection, and each film keeps the name from when it was
+// added, so films with the same collection id all show the most recently added one's name. Display only: nothing is saved.
+const tmdbCollectionNamesByRows = new WeakMap(); // rows (one read of the library) → Map(collection id → stored name)
+function tmdbCollectionNameOf(r) {
+  const rows = browseData && browseData.rows;
+  if (!rows || r.tmdb_collection_id == null) return r.tmdb_collection_name;
+  let names = tmdbCollectionNamesByRows.get(rows);
+  if (!names) {
+    const latest = new Map();
+    rows.forEach(x => {
+      if (x.tmdb_collection_id == null || !x.tmdb_collection_name) return;
+      const was = latest.get(x.tmdb_collection_id);
+      if (!was || (cmpStr(x.created_at || '', was.created_at || '') || cmpStr(x.id, was.id)) > 0) latest.set(x.tmdb_collection_id, x);
+    });
+    names = new Map([...latest].map(([id, x]) => [id, x.tmdb_collection_name]));
+    tmdbCollectionNamesByRows.set(rows, names);
+  }
+  return names.get(r.tmdb_collection_id) || r.tmdb_collection_name;
+}
+// A film's collection tags as shown and filtered: its own TMDB collection's tag by that name, every other tag as saved.
+function filmCollectionTags(r) {
+  return [...new Set((r.collections || []).map(c => cleanCollectionName(c === r.tmdb_collection_name ? tmdbCollectionNameOf(r) : c)))];
+}
+
 // A film by every filter but Watched: Search, Status (its own row), priority,
 // categories, the original label, a legacy collection tag (cleaned name, as shown) and a
 // watch-with token.
 function browseFilmMatches(r, f) {
   return f.textMatches(r.title) && browseFilmStatusMatches(r, f.fStatus) && browseStateMatches(r, f) && themeMatchesRow(r, f.fTheme)
-    && (!f.fCollection || (r.collections || []).some(c => cleanCollectionName(c) === f.fCollection))
+    && (!f.fCollection || filmCollectionTags(r).includes(f.fCollection))
     && (!f.fWatchWith || (r.watch_with || []).includes(f.fWatchWith));
 }
 
@@ -860,7 +884,7 @@ function browseFilterBase() {
 // only when some film has one). Watch-with is by token, labelled as the choice is now.
 // B10: two labelled fields of the More filters panel ({ tag, watchWith }).
 function filmTagFiltersHtml(films) {
-  const tags = [...new Set(films.flatMap(r => (r.collections || []).map(cleanCollectionName)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const tags = [...new Set(films.flatMap(filmCollectionTags).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const tokens = [...new Set(films.flatMap(r => r.watch_with || []).filter(Boolean))]
     .map(t => ({ t, label: watchWithArchived(t) ? `${watchWithLabel(t)} (archived)` : watchWithLabel(t) }))
     .sort((a, b) => a.label.localeCompare(b.label) || cmpStr(a.t, b.t));
@@ -1207,7 +1231,7 @@ function browseFilmHtml(r, today, part) {
   const item = ` data-item="${esc(r.id)}" data-row-section="${esc(part || 'film')}"`;
   const badges = metadataChipsHtml(r, r.id, themeBadgeHtml(rowCatalogOf(r), r.theme, r.id));
   const badgesCell = categoryCellHtml(r, r.id, themeBadgeHtml(rowCatalogOf(r), r.theme, r.id)); // the desktop row's one line; the card lists every pill
-  const pills = collectionTagPillsHtml((r.collections || []).map(cleanCollectionName), r.id) + watchWithPillsHtml(r.watch_with || [], r.id);
+  const pills = collectionTagPillsHtml(filmCollectionTags(r), r.id) + watchWithPillsHtml(r.watch_with || [], r.id);
   const labelsHtml = pills ? `<div class="ro-labels">${pills}</div>` : '';
   const idArg = esc(r.id).replace(/'/g, "\\'");
   const statusCell = `<span class="state-action" data-action="status">${filmStatusSelectHtml(r)}</span>`;
@@ -1282,7 +1306,7 @@ function moviePillGroups(r) {
   const genres = (metadataEmpty(r) && !r.metadata_owner_set) ? [themeBadgeHtml(rowCatalogOf(r), r.theme, r.id)].filter(Boolean)
     : entries.filter(([kind]) => kind !== 'franchises').map(e => metadataChipHtml(e, r.id));
   const groups = entries.filter(([kind]) => kind === 'franchises').map(e => metadataChipHtml(e, r.id))
-    .concat((r.collections || []).map(cleanCollectionName).map(c => collectionTagPillsHtml([c], r.id)),
+    .concat(filmCollectionTags(r).map(c => collectionTagPillsHtml([c], r.id)),
       (r.watch_with || []).map(w => watchWithPillsHtml([w], r.id)));
   return { genres, groups };
 }
